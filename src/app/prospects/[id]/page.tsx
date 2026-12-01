@@ -185,7 +185,7 @@ export default async function ProspectPage({ params, searchParams }: { params: P
           {draft ? (
             <DraftCard key={`${showFollowUp ? "f" : "r"}-${draft.createdAt.getTime()}`}
               title={showFollowUp ? `Follow-up ${followUp.output.followUp} draft` : "Suggested reply"}
-              initialText={draft.output.text} threadUrl={conv?.threadUrl ?? p.linkedinUrl} disabled={p.doNotContact} />
+              initialText={draft.output.text} note={draft.engine === "rules" ? "Standard template" : "Written from your reply drafting skill"} threadUrl={conv?.threadUrl ?? p.linkedinUrl} disabled={p.doNotContact} />
           ) : (
             <section className="card p-4 md:p-6">
               <h2 className="type-h4">Suggested reply</h2>

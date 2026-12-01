@@ -1,8 +1,9 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { DbBundle } from "../db/client";
 import { activities, aiInsights, companies, messages, prospects } from "../db/schema";
 import { leadScore } from "../scoring/leadScore";
 import { checkDraft, DEFAULT_BANNED } from "./draftCheck";
+import { draftWithSkill, skillDraftingOn } from "./skillDraft";
 import { classifyByRules, nextActionByRules, type Intent, type NextAction } from "./rules";
 
 export const DEFAULT_SETTINGS = {
@@ -90,10 +91,32 @@ const BODY: Record<NextAction["action"], string> = {
   no_action: "Thank you for your reply.",
 };
 
+async function draftInput(b: DbBundle, p: typeof prospects.$inferSelect) {
+  const msgs = await b.db.select().from(messages).where(and(eq(messages.prospectId, p.id), isNull(messages.duplicateOf))).orderBy(asc(messages.sentAt));
+  const co = p.companyId ? (await b.db.select().from(companies).where(eq(companies.id, p.companyId)).limit(1))[0] : null;
+  return {
+    name: p.fullName,
+    title: p.designation ?? p.headline,
+    company: co?.name ?? null,
+    today: fmtDate(new Date()),
+    thread: msgs.map((m) => ({ from: m.direction === "inbound" ? ("them" as const) : ("us" as const), date: fmtDate(m.sentAt), text: m.text })),
+  };
+}
+
 export async function draftReplyForProspect(b: DbBundle, prospectId: number) {
   const p = (await b.db.select().from(prospects).where(eq(prospects.id, prospectId)).limit(1))[0];
   const msg = await lastInbound(b, prospectId);
   if (!p || !msg || p.doNotContact) return;
+  if (skillDraftingOn()) {
+    try {
+      const text = await draftWithSkill(await draftInput(b, p));
+      await save(b, prospectId, "suggested_reply", { text, check: checkDraft(text, DEFAULT_SETTINGS.bannedWords) }, "skill-claude", msg.id);
+      return;
+    } catch (e) {
+      // A template draft is better than none; the reason stays in the server log.
+      console.error("skill draft failed, using the template", e instanceof Error ? e.message : e);
+    }
+  }
   const action = (await latestInsight<NextAction>(b, prospectId, "next_action"))?.output.action ?? "answer_question";
   const text = `Hi ${firstName(p.fullName)},\n\n${BODY[action]}\n\n${DEFAULT_SETTINGS.fixedParagraph}\n\n${DEFAULT_SETTINGS.signature}`;
   await save(b, prospectId, "suggested_reply", { text, check: checkDraft(text, DEFAULT_SETTINGS.bannedWords) }, "rules", msg.id);

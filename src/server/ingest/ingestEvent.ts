@@ -1,4 +1,4 @@
-import { and, eq, max, sql } from "drizzle-orm";
+import { and, eq, like, max, sql } from "drizzle-orm";
 import type { DbBundle } from "../db/client";
 import { activities, alerts, companies, conversations, jobs, messages, prospects, rawEvents } from "../db/schema";
 import { cleanHeadline, cleanName } from "../../lib/clean";
@@ -60,6 +60,8 @@ export async function ingestEvent(base: DbBundle, input: unknown): Promise<Inges
     // message arrives again with a different direction, correct it instead of ignoring it as a duplicate.
     if (ev.source === "extension" && ev.eventType === "message.new") {
       const prior = first(await db.select().from(messages).where(eq(messages.externalMessageId, ev.externalMessageId)).limit(1));
+      // Earlier reads saved page text with its line breaks lost. A later read of the same words puts them back.
+      if (prior && restoresSpacing(prior.text, ev.text)) await db.update(messages).set({ text: ev.text }).where(eq(messages.id, prior.id));
       if (prior && prior.direction !== ev.direction) return correctDirection(b, prior.id, ev);
     }
     const inserted = await db
@@ -77,6 +79,8 @@ export async function ingestEvent(base: DbBundle, input: unknown): Promise<Inges
     if (ev.eventType !== "message.new") {
       return { status: "stored_only", reason: `${ev.eventType} is processed in a later phase` };
     }
+
+    if (ev.source === "extension" && (await readTheOtherWay(b, ev))) return { status: "duplicate" };
 
     const now = new Date();
     // Scraped names/headlines can carry hidden page text such as "Status is offline"; keep only the real values.
@@ -182,6 +186,30 @@ export async function lastCaptureAt(b: DbBundle): Promise<Date | null> {
   return r?.t ? new Date(r.t) : null;
 }
 
+
+/**
+ * The extension reads a message from LinkedIn's data ("urn:" ids) or from the visible page ("dom:" ids), and can
+ * do both on different visits. It is the same message when the chat, the minute and the words match. Spacing is
+ * ignored because the page text loses line breaks. Two reads of the same kind are never merged.
+ */
+async function readTheOtherWay({ db }: DbBundle, ev: IngestEvent): Promise<boolean> {
+  const other = ev.externalMessageId.startsWith("dom:") ? "urn:%" : "dom:%";
+  const rows = await db
+    .select({ text: messages.text, sentAt: messages.sentAt })
+    .from(messages)
+    .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+    .where(and(eq(conversations.externalThreadId, ev.externalThreadId), like(messages.externalMessageId, other)));
+  const words = (t: string) => t.replace(/\s+/g, "");
+  const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+  return rows.some((r) => minute(r.sentAt) === minute(ev.sentAt) && words(r.text) === words(ev.text));
+}
+
+/** True when both hold the same words and the new copy has line breaks the stored one lacks. */
+function restoresSpacing(stored: string, incoming: string): boolean {
+  const words = (t: string) => t.replace(/\s+/g, "");
+  const breaks = (t: string) => t.split("\n").length;
+  return words(stored) === words(incoming) && breaks(incoming) > breaks(stored);
+}
 
 /** Fixes the direction of a stored message, recomputes the prospect's reply times, and logs it. */
 async function correctDirection(b: DbBundle, messageId: number, ev: IngestEvent): Promise<IngestResult> {

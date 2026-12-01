@@ -15,7 +15,7 @@ type Rule = { category: Intent["category"]; patterns: RegExp[]; stop?: boolean }
 
 // Order matters: first matching group wins.
 const RULES: Rule[] = [
-  { category: "negative", stop: true, patterns: [/remove me/i, /stop messaging/i, /stop contacting/i, /unsubscribe/i, /do not contact/i, /don'?t contact/i] },
+  { category: "negative", stop: true, patterns: [/remove me/i, /\btake (?:me|us) off\b/i, /\bremove us\b/i, /stop messaging/i, /stop contacting/i, /unsubscribe/i, /do not contact/i, /don'?t contact/i] },
   { category: "negative", patterns: [/already have a supplier/i, /not interested/i, /no longer interested/i, /\b(?:don'?t|do not) (?:use|need|require|buy) (?:any )?(?:machined|machining|\w+ parts)/i, /\bno needs? for\b/i] },
   { category: "not_now", patterns: [/\bno,? thank(?:s| you)\b/i, /\bnot at this time\b/i, /\b(?:we'?re|we are|i am|i'm) (?:ok|okay|fine|good|all set|set) for now\b/i, /next quarter/i, /in (\d+|three|two|six) months?/i, /future requirement/i, /later this year/i, /not right now/i, /next year/i, /\bpretty happy with\b/i, /\bany ?time soon\b/i, /\bpass for now\b/i, /\b(?:ok|okay|good|fine|all set) for now\b/i] },
   { category: "cold", patterns: [/not currently interested/i, /no active projects?/i, /nothing at the moment/i, /\b(?:i will|i'll|will) (?:let you know|keep (?:you|this|it|maple mpss) in mind)\b/i] },
