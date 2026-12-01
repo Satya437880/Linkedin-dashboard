@@ -84,3 +84,20 @@ describe("DOM fallback never drops a visible message", () => {
     expect(e.map((x) => x.text)).toEqual(["[attachment]"]);
   });
 });
+
+describe("DOM fallback spacing", () => {
+  const page = (body: string) => new DOMParser().parseFromString(
+    `<h2 class="msg-entity-lockup__entity-title">Jane Roe</h2><ul><li class="msg-s-message-list__event"><time class="msg-s-message-list__time-heading">Nov 15, 2026</time><div class="msg-s-message-group"><span class="msg-s-message-group__name">Jane Roe</span><time class="msg-s-message-group__timestamp">3:40 PM</time></div>${body}</li></ul>`,
+    "text/html",
+  );
+  const read = (body: string) => parseClassicDom(page(body), "https://www.linkedin.com/messaging/thread/2-S==/", new Date(2026, 10, 24))[0];
+
+  it("keeps line breaks and blank lines", () => {
+    expect(read('<p class="msg-s-event-listitem__body">Hi Jane,<br><br>Thanks for connecting.<!----><br>Best regards</p>').text)
+      .toBe("Hi Jane,\n\nThanks for connecting.\nBest regards");
+  });
+  it("keeps the same id as before, so re-reading a chat adds no copy", () => {
+    expect(read('<p class="msg-s-event-listitem__body">One<br>Two</p>').externalMessageId)
+      .toBe(read('<p class="msg-s-event-listitem__body">OneTwo</p>').externalMessageId);
+  });
+});

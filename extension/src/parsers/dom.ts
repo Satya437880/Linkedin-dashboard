@@ -54,6 +54,27 @@ export function applyTime(date: Date, text: string): Date | null {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, Number(m[2]));
 }
 
+const BLOCK = new Set(["P", "DIV", "LI", "UL", "OL", "BLOCKQUOTE"]);
+
+/** The message text with its line breaks and blank lines. `textContent` alone runs the paragraphs together. */
+export function messageText(root: Node): string {
+  let out = "";
+  const newLine = () => { if (out && !out.endsWith("\n")) out += "\n"; };
+  const read = (node: Node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === 3) out += child.textContent ?? "";
+      else if (child.nodeType === 1) {
+        const tag = (child as Element).tagName;
+        if (tag === "BR") out += "\n";
+        else if (BLOCK.has(tag)) { newLine(); read(child); newLine(); }
+        else read(child);
+      }
+    }
+  };
+  read(root);
+  return out.trim();
+}
+
 export function parseClassicDom(doc: Document, url: string, now = new Date(), ownName?: string | null): IngestEvent[] {
   const own = (ownName && ownName.trim()) || detectOwnName(doc);
   const threadMatch = /\/messaging\/thread\/([^/?#]+)/.exec(url);
@@ -92,13 +113,16 @@ export function parseClassicDom(doc: Document, url: string, now = new Date(), ow
     if (n) who = n;
     const tm = el.querySelector(SELECTORS.time)?.textContent?.trim();
     if (tm) clock = tm;
-    const texts = Array.from(el.querySelectorAll(SELECTORS.body)).map((b) => b.textContent?.trim() ?? "").filter(Boolean);
-    if (!texts.length && el.querySelector(SELECTORS.attachment)) texts.push("[attachment]");
-    for (const text of texts) {
+    // `key` is the run-together text that message ids have always been made from; `text` is what gets saved.
+    const texts = Array.from(el.querySelectorAll(SELECTORS.body))
+      .map((b) => ({ key: b.textContent?.trim() ?? "", text: messageText(b) }))
+      .filter((t) => t.key);
+    if (!texts.length && el.querySelector(SELECTORS.attachment)) texts.push({ key: "[attachment]", text: "[attachment]" });
+    for (const { key, text } of texts) {
       const timed = applyTime(day ?? firstDate, clock);
       const sentAt = (timed ?? day ?? firstDate).toISOString();
       // A guessed date changes from day to day, so it stays out of the id: otherwise each visit would add a copy.
-      const base = hash(day && timed ? `${sentAt}|${text}` : `?|${clock}|${text}`);
+      const base = hash(day && timed ? `${sentAt}|${key}` : `?|${clock}|${key}`);
       const nth = (seen.get(base) ?? 0) + 1;
       seen.set(base, nth);
       events.push({
