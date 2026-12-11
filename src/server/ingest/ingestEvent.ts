@@ -1,7 +1,7 @@
 import { and, eq, like, max, sql } from "drizzle-orm";
 import type { DbBundle } from "../db/client";
 import { activities, alerts, companies, conversations, jobs, messages, prospects, rawEvents } from "../db/schema";
-import { cleanHeadline, cleanName } from "../../lib/clean";
+import { cleanHeadline, cleanName, isAcceptNote } from "../../lib/clean";
 import { markSheetDuplicates } from "./dedupe";
 import { ingestEventSchema, type IngestEvent } from "./schema";
 
@@ -142,13 +142,14 @@ export async function ingestEvent(base: DbBundle, input: unknown): Promise<Inges
     if (!msg) return { status: "duplicate" };
 
     // 4. activity + timestamps
-    const inbound = ev.direction === "inbound";
+    const accepted = ev.direction === "inbound" && isAcceptNote(ev.text);
+    const inbound = ev.direction === "inbound" && !accepted;
     await db
       .insert(activities)
       .values({
         prospectId: prospect.id,
         actor: "system",
-        action: inbound ? "Prospect Replied" : prospect.lastInboundAt ? "Reply Sent" : "Message Sent",
+        action: accepted ? "Connection accepted" : inbound ? "Prospect Replied" : prospect.lastInboundAt ? "Reply Sent" : "Message Sent",
         details: { messageId: msg.id, inbox: ev.inbox },
         dedupeKey: `msg:${ev.externalMessageId}`,
         occurredAt: ev.sentAt,
@@ -161,7 +162,7 @@ export async function ingestEvent(base: DbBundle, input: unknown): Promise<Inges
         lastActivityAt: newer(prospect.lastActivityAt),
         ...(inbound
           ? { lastInboundAt: newer(prospect.lastInboundAt), nextFollowUpAt: null }
-          : { lastOutboundAt: newer(prospect.lastOutboundAt) }),
+          : accepted ? {} : { lastOutboundAt: newer(prospect.lastOutboundAt) }),
       })
       .where(eq(prospects.id, prospect.id));
 
@@ -221,7 +222,8 @@ async function correctDirection(b: DbBundle, messageId: number, ev: IngestEvent)
 
   const latest = async (dir: "inbound" | "outbound") =>
     first(await db.select({ t: max(messages.sentAt) }).from(messages).where(and(eq(messages.prospectId, p.id), eq(messages.direction, dir))))?.t ?? null;
-  const lastIn = await latest("inbound");
+  const received = await db.select().from(messages).where(and(eq(messages.prospectId, p.id), eq(messages.direction, "inbound")));
+  const lastIn = received.filter((x) => !isAcceptNote(x.text)).map((x) => x.sentAt).sort((x, y) => y.getTime() - x.getTime())[0] ?? null;
   const lastOut = await latest("outbound");
   await db
     .update(prospects)
@@ -240,7 +242,7 @@ async function correctDirection(b: DbBundle, messageId: number, ev: IngestEvent)
     .onConflictDoNothing();
 
   // A message that turned out to be the client's needs analysing. A category you set by hand is left alone.
-  if (inbound) {
+  if (inbound && !isAcceptNote(m.text)) {
     const types = p.categorySource === "manual"
       ? ["summarize_conversation", "next_best_action", "draft_reply"]
       : ["classify_intent", "summarize_conversation", "next_best_action", "draft_reply"];

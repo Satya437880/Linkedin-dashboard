@@ -40,7 +40,8 @@ export async function classifyProspect(b: DbBundle, prospectId: number) {
   const msg = inbound.find((m) => classifyByRules(m.text, m.sentAt)) ?? inbound[0];
   const intent = classifyByRules(msg.text, msg.sentAt);
   const inboundCount = inbound.length;
-  const category = intent?.category ?? "unclassified";
+  // Every reply gets a label. With no recognised wording an earlier label is kept, otherwise it counts as Cold.
+  const category = intent?.category ?? (p.category === "unclassified" ? "cold" : p.category);
   await b.db
     .update(prospects)
     .set({

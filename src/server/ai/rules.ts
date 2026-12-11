@@ -11,16 +11,20 @@ export const intentSchema = z.object({
 });
 export type Intent = z.infer<typeof intentSchema>;
 
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
 type Rule = { category: Intent["category"]; patterns: RegExp[]; stop?: boolean };
 
 // Order matters: first matching group wins.
 const RULES: Rule[] = [
   { category: "negative", stop: true, patterns: [/remove me/i, /\btake (?:me|us) off\b/i, /\bremove us\b/i, /stop messaging/i, /stop contacting/i, /unsubscribe/i, /do not contact/i, /don'?t contact/i] },
   { category: "negative", patterns: [/already have a supplier/i, /not interested/i, /no longer interested/i, /\b(?:don'?t|do not) (?:use|need|require|buy) (?:any )?(?:machined|machining|\w+ parts)/i, /\bno needs? for\b/i] },
-  { category: "not_now", patterns: [/\bno,? thank(?:s| you)\b/i, /\bnot at this time\b/i, /\b(?:we'?re|we are|i am|i'm) (?:ok|okay|fine|good|all set|set) for now\b/i, /next quarter/i, /in (\d+|three|two|six) months?/i, /future requirement/i, /later this year/i, /not right now/i, /next year/i, /\bpretty happy with\b/i, /\bany ?time soon\b/i, /\bpass for now\b/i, /\b(?:ok|okay|good|fine|all set) for now\b/i] },
-  { category: "cold", patterns: [/not currently interested/i, /no active projects?/i, /nothing at the moment/i, /\b(?:i will|i'll|will) (?:let you know|keep (?:you|this|it|maple mpss) in mind)\b/i] },
+  { category: "not_now", patterns: [/\bno,? thank(?:s| you)\b/i, /\bnot at this time\b/i, /\b(?:we'?re|we are|i am|i'm) (?:ok|okay|fine|good|all set|set) for now\b/i, /next quarter/i, /in (\d+|three|two|six) months?/i, /\bin (?:a|one|two|three|\d+) (?:weeks?|months?)\b/i, new RegExp(String.raw`\b(?:in|by|after|until|around|early|mid|late|be)\s+(?:${MONTHS.join("|")})`, "i"), /future requirement/i, /later this year/i, /not right now/i, /next year/i, /\bpretty happy with\b/i, /\bany ?time soon\b/i, /\bpass for now\b/i, /\b(?:ok|okay|good|fine|all set) for now\b/i] },
+  { category: "not_now", patterns: [/\bunfortunately,? (?:i |we )?(?:won'?t|will not|can'?t|cannot) be able\b/i, /\bfor now we have no plans?\b/i, /\bwe should (?:talk|chat|connect|meet)\b.{0,40}\b(?:but|though)\b/i] },
+  { category: "hot", patterns: [/\bcalendly\b/i, /\btime ?slots?\b/i, /\bintro(?:ductory)? (?:call|chat|meeting)\b/i, /\b(?:open|happy|glad|available) (?:to|for) (?:an? |a quick )?(?:call|chat|meeting|discussion)\b/i, /\bwould you be open to (?:getting on )?a (?:call|chat|meeting)\b/i, /\bsend (?:me |us )?(?:your|the|a) (?:company )?(?:presentation|deck|profile)\b/i, /\bwe should (?:talk|chat|connect|meet)\b/i] },
+  { category: "cold", patterns: [/\b(?:no longer|not longer) (?:work|working|with|at)\b/i, /\bpass on (?:the|this) opportunity\b/i, /not currently interested/i, /no active projects?/i, /nothing at the moment/i, /\b(?:i will|i'll|will) (?:let you know|keep (?:you|this|it|maple mpss) in mind)\b/i] },
   { category: "hot", patterns: [/quotation/i, /\bquote\b/i, /pricing/i, /\bprice\b/i, /\bsamples?\b/i, /looking for a supplier/i, /project discussion/i, /\binterested in (?:speaking|talking|meeting|a (?:quick )?(?:chat|call))\b/i, /\bwhat times?\b.*\bavailable\b/i, /\byour availability\b/i, /let'?s (?:connect|chat|talk|meet)\b/i, /\bschedule a\b.*\b(?:chat|call|meeting)\b/i, /\bsend me an email\b/i, /\bdxf\b/i] },
-  { category: "warm", patterns: [/send (me )?(some )?information/i, /brochure/i, /capabilit/i, /more details?/i, /\bare you a manufacturer\b/i, /\b(?:looking forward to|open to) learning more\b/i, /\btell me more\b/i] },
+  { category: "warm", patterns: [/send (me )?(some )?information/i, /brochure/i, /capabilit/i, /more details?/i, /\bare you a manufacturer\b/i, /\b(?:looking forward to|open to) learning more\b/i, /\btell me more\b/i, /\b(?:like|love|happy|interested) to (?:learn|know|hear) more\b/i] },
 ];
 
 const REASONS: Record<Intent["category"], string> = {
@@ -48,9 +52,25 @@ export function firstBusinessDayOfNextQuarter(now: Date): Date {
 
 function notNowDate(text: string, now: Date): Date {
   if (/next quarter/i.test(text)) return firstBusinessDayOfNextQuarter(now);
-  const m = text.match(/in (\d+|two|three|six) months?/i);
+  // "in January", "early March", "after June 15", "in March 2027": a named month, this year or the next one that is still ahead.
+  const mm = text.match(new RegExp(String.raw`\b(in|by|after|until|around|early|mid|late|be)\s+(${MONTHS.join("|")})\b(?:\s+(\d{1,2})(?!\d))?(?:,?\s+(20\d\d))?`, "i"));
+  if (mm) {
+    const month = MONTHS.indexOf(mm[2].toLowerCase());
+    const day = mm[3] ? Math.min(Number(mm[3]), 28) : /^mid$/i.test(mm[1]) ? 15 : /^late$/i.test(mm[1]) ? 22 : 1;
+    let year = mm[4] ? Number(mm[4]) : now.getUTCFullYear();
+    let d = new Date(Date.UTC(year, month, day, 12));
+    if (!mm[4] && d.getTime() <= now.getTime()) d = new Date(Date.UTC(++year, month, day, 12));
+    return d;
+  }
+  const w = text.match(/in (a|one|two|three|\d+) (week|month)s?/i);
+  if (w && w[2].toLowerCase() === "week") {
+    const n = ({ a: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[w[1].toLowerCase()] ?? Number(w[1]);
+    return new Date(now.getTime() + n * 7 * 86_400_000);
+  }
+  if (/next year/i.test(text)) return new Date(Date.UTC(now.getUTCFullYear() + 1, 0, 5, 12));
+  const m = text.match(/in (\d+|a|one|two|three|six) months?/i);
   if (m) {
-    const n = ({ two: 2, three: 3, six: 6 } as Record<string, number>)[m[1].toLowerCase()] ?? Number(m[1]);
+    const n = ({ a: 1, one: 1, two: 2, three: 3, six: 6 } as Record<string, number>)[m[1].toLowerCase()] ?? Number(m[1]);
     const d = new Date(now);
     d.setUTCMonth(d.getUTCMonth() + n);
     return d;

@@ -2,10 +2,10 @@ import Link from "next/link";
 import { and, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Shell } from "@/components/Shell";
 import { IconExternal, IconSearch } from "@/components/Icons";
-import { FlowPill, SentimentPill, StatusPill, statusOf, workflowStatus } from "@/components/Pills";
+import { FlowPill, StatusPill, statusOf, workflowStatus } from "@/components/Pills";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { isConnectNote } from "@/lib/clean";
-import { relTime } from "@/lib/format";
+import { isAcceptNote, isConnectNote } from "@/lib/clean";
+import { fmtDate } from "@/lib/format";
 import { requireSession } from "@/server/auth/auth";
 import { getDb } from "@/server/db/client";
 import { companies, messages, prospects } from "@/server/db/schema";
@@ -55,7 +55,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
       .where(and(inArray(messages.prospectId, ids), isNull(messages.duplicateOf)))
       .orderBy(desc(messages.sentAt));
     for (const m of recent) {
-      if (isConnectNote(m.text)) continue;
+      if (isConnectNote(m.text) || (m.direction === "inbound" && isAcceptNote(m.text))) continue;
       const k = `${m.prospectId}:${m.direction}`;
       if (!latest.has(k)) latest.set(k, m.text);
     }
@@ -109,11 +109,11 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
           {/* Full table; scrolls sideways when the window is narrow */}
           <div className="card hidden overflow-hidden md:block">
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Prospects table">
-              {/* Fixed column shares so all 11 columns fit the window; long labels wrap inside their pill */}
+              {/* Fixed column shares so all 10 columns fit the window; long labels wrap inside their pill */}
               <table className="w-full min-w-[56rem] table-fixed border-collapse [&_.rounded-full]:whitespace-normal [&_.rounded-full]:px-2 [&_.rounded-full]:text-center [&_.rounded-full]:leading-tight">
                 <caption className="sr-only">Prospects</caption>
                 <colgroup>
-                  {[3.5, 11, 7, 12.25, 12.25, 11, 10, 10, 9.5, 7, 8.5].map((w, i) => <col key={i} style={{ width: `${w / 1.02}%` }} />)}
+                  {[3.5, 11, 7, 12.25, 12.25, 11, 10, 10, 9.5, 7].map((w, i) => <col key={i} style={{ width: `${w / 0.935}%` }} />)}
                 </colgroup>
                 <thead className="border-b border-line bg-cream/60">
                   <tr>
@@ -127,7 +127,6 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
                     <th scope="col" className={th}>Designation</th>
                     <th scope="col" className={th}>Status</th>
                     <th scope="col" className={th}>Last reply</th>
-                    <th scope="col" className={th}>Sentiment</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -150,8 +149,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
                         <td className={td}><span className="line-clamp-2" title={company ?? undefined}>{company ?? "-"}</span></td>
                         <td className={td}><span className="line-clamp-2" title={r.designation ?? undefined}>{r.designation ?? "-"}</span></td>
                         <td className={td}><FlowPill flow={workflowStatus(r)} /></td>
-                        <td className={td}>{relTime(r.lastInboundAt)}</td>
-                        <td className={td}>{r.sentiment ? <SentimentPill sentiment={r.sentiment} /> : "-"}</td>
+                        <td className={td}>{r.lastInboundAt ? fmtDate(r.lastInboundAt) : "-"}</td>
                       </tr>
                     );
                   })}
@@ -180,8 +178,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <FlowPill flow={workflowStatus(r)} />
-                    {r.sentiment && <SentimentPill sentiment={r.sentiment} />}
-                    <span className="type-caption ml-auto text-slate-brand">{relTime(r.lastInboundAt)}</span>
+                    <span className="type-caption ml-auto text-slate-brand">{r.lastInboundAt ? fmtDate(r.lastInboundAt) : "-"}</span>
                   </div>
                   {r.linkedinUrl && (
                     <a href={r.linkedinUrl} target="_blank" rel="noreferrer" className="type-caption inline-flex items-center gap-1 font-medium text-wine underline-offset-2 hover:underline">

@@ -59,12 +59,6 @@ export function AuditDetails({ csrf, prospect: p, audit, company, lastReply }: P
           {audit?.contactInfo ? <span className="whitespace-pre-line">{audit.contactInfo}</span> : <Empty />}
         </Row>
         <Row label="Company overview"><Points items={bullets} /></Row>
-        <Row label="Audit findings"><Points items={audit?.findings} /></Row>
-        <Row label="Recommendations"><Points items={audit?.recommendations} /></Row>
-        <Row label="Issues"><Points items={audit?.issues} /></Row>
-        <Row label="Pain points"><Points items={audit?.painPoints} /></Row>
-        <Row label="Requirements"><Points items={audit?.requirements} /></Row>
-        <Row label="Notes">{audit?.notes ? <span className="whitespace-pre-line">{audit.notes}</span> : <Empty />}</Row>
         <Row label="What they asked">
           {lastReply ? (
             <>

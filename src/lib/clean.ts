@@ -29,3 +29,12 @@ export function isConnectNote(text: string): boolean {
   const t = text.replace(/\s+/g, " ").trim();
   return /^hi\b[^.!?]{0,60}?\bI came across your profile and thought it would be great to connect[.!]?$/i.test(t);
 }
+
+/**
+ * "I'm happy to connect, Sam" only accepts our connection request. It is not a reply, so it is kept in the chat
+ * but not counted. Anything that says more than that is a real reply.
+ */
+export function isAcceptNote(text: string): boolean {
+  const t = text.replace(/’/g, "'").replace(/\s+/g, " ").trim();
+  return /^(?:(?:hi|hello|hey|thanks|thank you)(?: [\p{L}'-]+)?[,.!]? )?(?:(?:i'm |i am )?(?:happy|glad|pleased) to connect|thank(?:s| you) for (?:connecting|the connection))(?:,? (?!today|tomorrow|tonight|soon|later|next|this|on|at|mon|tue|wed|thu|fri)[\p{L}'-]+)?[.!]*$/iu.test(t);
+}

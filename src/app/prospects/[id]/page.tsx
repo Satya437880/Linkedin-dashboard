@@ -9,7 +9,7 @@ import { IconExternal, IconLock } from "@/components/Icons";
 import { isConnectNote } from "@/lib/clean";
 import { LinkedInThread } from "@/components/LinkedInThread";
 import { requireSession } from "@/server/auth/auth";
-import { FlowPill, SentimentPill, StatusPill, statusOf, workflowStatus } from "@/components/Pills";
+import { FlowPill, StatusPill, statusOf, workflowStatus } from "@/components/Pills";
 import { Shell } from "@/components/Shell";
 import { StageBar } from "@/components/StageBar";
 import { fmtDate, fmtTime } from "@/lib/format";
@@ -101,7 +101,6 @@ export default async function ProspectPage({ params, searchParams }: { params: P
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusPill status={p.category} />
             <FlowPill flow={workflowStatus(p)} />
-            {p.sentiment && <SentimentPill sentiment={p.sentiment} />}
             <span className="type-caption font-semibold text-slate-brand">Lead score {p.leadScore}</span>
           </div>
           {p.doNotContact && <p role="alert" className="alert alert-error mt-3">Do not contact. Replies and follow-ups are disabled for this person.</p>}

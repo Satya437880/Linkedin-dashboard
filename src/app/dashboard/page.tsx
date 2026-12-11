@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Shell } from "@/components/Shell";
 import { StatusPill, statusOf } from "@/components/Pills";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { isAcceptNote } from "@/lib/clean";
 import { fmtDateTime, relTime, startOfDay } from "@/lib/format";
 import { requireSession } from "@/server/auth/auth";
 import { getDb } from "@/server/db/client";
@@ -106,7 +107,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const latestByProspect = new Map<number, typeof messages.$inferSelect>();
   if (ids.length) {
     for (const m of await db.select().from(messages).where(and(eq(messages.direction, "inbound"), isNull(messages.duplicateOf), inArray(messages.prospectId, ids))).orderBy(desc(messages.sentAt))) {
-      if (!latestByProspect.has(m.prospectId)) latestByProspect.set(m.prospectId, m);
+      if (!isAcceptNote(m.text) && !latestByProspect.has(m.prospectId)) latestByProspect.set(m.prospectId, m);
     }
   }
   const groups = ORDER.map((cat) => {

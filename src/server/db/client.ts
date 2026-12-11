@@ -21,7 +21,7 @@ export function getBundle(): DbBundle {
     const url = (process.env.DATABASE_URL || process.env.POSTGRES_URL || "").trim().replace(/^["']|["']$/g, "");
     if (!url) throw new Error("DATABASE_URL is not set");
     if (/[\[\]]/.test(url.split("@")[0] ?? "")) throw new Error("DATABASE_URL still contains the [YOUR-PASSWORD] placeholder");
-    const client = postgres(url, { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 15 });
+    const client = postgres(url, { prepare: false, max: 4, idle_timeout: 300, connect_timeout: 15 });
     g.__dbBundle = { db: drizzle(client, { schema }) as unknown as Db };
   }
   return g.__dbBundle;

@@ -115,7 +115,8 @@ export function extractFromText(input: string): Extracted {
 
   // "Label: value" or "## Label" or "**Label**:"
   const labelLine = /^\s*(?:#{1,6}\s*)?(?:[-*•]\s*)?(?:\*\*|__)?([A-Za-z][A-Za-z0-9 /&'-]{1,40}?)(?:\*\*|__)?\s*(?::|–|—)\s*(.*)$/;
-  const headingOnly = /^\s*#{1,6}\s*(.+?)\s*#*\s*$/;
+  const bareHeading = /^\s*(?:[-*•]\s*)?(?:\*\*|__)?([A-Za-z][A-Za-z0-9 /&'-]{1,40}?)(?:\*\*|__)?\s*$/;
+  const headingOnly =/^\s*#{1,6}\s*(.+?)\s*#*\s*$/;
 
   for (const raw of lines) {
     const line = raw.trimEnd();
@@ -127,6 +128,9 @@ export function extractFromText(input: string): Extracted {
     else {
       const h = headingOnly.exec(line);
       if (h && fieldForLabel(h[1].replace(/:$/, ""))) { label = h[1].replace(/:$/, ""); rest = ""; }
+      // A heading on its own line, no colon: "Industry", "Contact info", "About". The value follows on the next lines.
+      const bare = !label ? bareHeading.exec(line) : null;
+      if (bare && fieldForLabel(bare[1])) { label = bare[1]; rest = ""; }
     }
     if (label) {
       current = fieldForLabel(label)!;

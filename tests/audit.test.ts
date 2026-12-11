@@ -217,3 +217,22 @@ describe("local AI extraction (mocked)", () => {
     expect(await extractWithModel("x", {}, { ...opts, fetchFn: reply({ findings: "not an array" }) as never })).toBeNull();
   });
 });
+
+describe("headings on their own line", () => {
+  it("reads industry, contact info and overview written as plain headings", () => {
+    const e = extractFromText(`Rod Charlton
+Founder and President at Pioneer Development Corporation
+Industry
+Real estate development
+Contact info
+Email: rod@pioneer.com
+Phone: 416 555 0100
+About
+Pioneer builds industrial space.
+Owns land in Vaughan.`);
+    expect(e.industry).toBe("Real estate development");
+    expect(e.contact).toContain("rod@pioneer.com");
+    expect(e.overview).toEqual(["Pioneer builds industrial space.", "Owns land in Vaughan."]);
+    expect(e.notes ?? "").not.toContain("Industry");
+  });
+});

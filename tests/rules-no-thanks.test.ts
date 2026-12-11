@@ -9,3 +9,10 @@ describe("polite refusals are Not at this time", () => {
     expect(classifyByRules("Please stop messaging me")?.category).toBe("negative");
   });
 });
+
+describe("wanting to know more is positive", () => {
+  it("reads \"I'd like to learn more\"", () => {
+    expect(classifyByRules("Hi,\nThanks for reaching out. I'd like to learn more.")?.category).toBe("warm");
+    expect(classifyByRules("Happy to hear more")?.category).toBe("warm");
+  });
+});
