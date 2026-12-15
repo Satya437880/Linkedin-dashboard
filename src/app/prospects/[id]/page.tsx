@@ -3,6 +3,7 @@ import Link from "next/link";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { AuditDetails } from "@/components/AuditDetails";
+import { ReminderForm } from "@/components/ReminderForm";
 import { getAudit } from "@/server/audit/apply";
 import { DraftCard } from "@/components/DraftCard";
 import { IconExternal, IconLock } from "@/components/Icons";
@@ -103,6 +104,7 @@ export default async function ProspectPage({ params, searchParams }: { params: P
             <FlowPill flow={workflowStatus(p)} />
             <span className="type-caption font-semibold text-slate-brand">Lead score {p.leadScore}</span>
           </div>
+          {!p.doNotContact && <ReminderForm csrf={csrf} prospectId={p.id} at={p.nextFollowUpAt} />}
           {p.doNotContact && <p role="alert" className="alert alert-error mt-3">Do not contact. Replies and follow-ups are disabled for this person.</p>}
         </div>
         {p.linkedinUrl && (

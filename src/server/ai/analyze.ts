@@ -2,7 +2,9 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { DbBundle } from "../db/client";
 import { activities, aiInsights, companies, messages, prospects } from "../db/schema";
 import { leadScore } from "../scoring/leadScore";
+import { findFollowUpDate } from "../../lib/followUpDate";
 import { checkDraft, DEFAULT_BANNED } from "./draftCheck";
+import { classifyWithClaude } from "./classify";
 import { draftWithSkill, skillDraftingOn } from "./skillDraft";
 import { classifyByRules, nextActionByRules, type Intent, type NextAction } from "./rules";
 
@@ -35,10 +37,30 @@ async function lastInbound(b: DbBundle, prospectId: number) {
 export async function classifyProspect(b: DbBundle, prospectId: number) {
   const p = (await b.db.select().from(prospects).where(eq(prospects.id, prospectId)).limit(1))[0];
   const inbound = await b.db.select().from(messages).where(and(eq(messages.prospectId, prospectId), eq(messages.direction, "inbound"))).orderBy(desc(messages.sentAt));
-  if (!p || !inbound.length || p.categorySource === "manual") return; // a category set by hand stays
+  if (!p || !inbound.length) return;
+  // A date they gave is saved whatever the category, including one set by hand.
+  // Only replies not read before count, so a reminder that was removed or changed by hand is not set again.
+  const seen = (await latestInsight(b, prospectId, "intent"))?.createdAt;
+  const fresh = seen ? inbound.filter((m) => m.createdAt > seen) : inbound;
+  const asked = fresh.slice(0, 5).map((m) => findFollowUpDate(m.text, m.sentAt)).find(Boolean);
+  if (asked && asked > new Date() && !p.doNotContact) await b.db.update(prospects).set({ nextFollowUpAt: asked }).where(eq(prospects.id, prospectId));
+  if (p.categorySource === "manual") return; // a category set by hand stays
   // The newest reply that says something wins: "Thanks!" after "not right now" must not reset the category.
   const msg = inbound.find((m) => classifyByRules(m.text, m.sentAt)) ?? inbound[0];
-  const intent = classifyByRules(msg.text, msg.sentAt);
+  const byRules = classifyByRules(msg.text, msg.sentAt);
+  let intent = byRules;
+  let engine = "rules";
+  // With an API key Claude reads the replies, which catches wording no keyword list covers. Rules are the backup.
+  if (skillDraftingOn()) {
+    try {
+      const ai = await classifyWithClaude(inbound.slice(0, 10).reverse().map((m) => ({ date: m.sentAt.toISOString().slice(0, 10), text: m.text })));
+      // An explicit "stop" caught by the rules is never overruled.
+      intent = byRules?.stop_contact ? byRules : ai;
+      if (intent === ai) engine = "ai";
+    } catch (e) {
+      console.error("Claude labelling failed, using the keyword rules", e instanceof Error ? e.message : e);
+    }
+  }
   const inboundCount = inbound.length;
   // Every reply gets a label. With no recognised wording an earlier label is kept, otherwise it counts as Cold.
   const category = intent?.category ?? (p.category === "unclassified" ? "cold" : p.category);
@@ -46,16 +68,17 @@ export async function classifyProspect(b: DbBundle, prospectId: number) {
     .update(prospects)
     .set({
       category,
-      categorySource: "rules",
+      categorySource: engine === "ai" ? "ai" : "rules",
       sentiment: intent?.sentiment ?? "neutral",
       leadScore: leadScore({ category, designation: p.designation, lastInboundAt: p.lastInboundAt, inboundCount }),
-      ...(intent?.category === "not_now" && intent.follow_up_date ? { nextFollowUpAt: new Date(intent.follow_up_date) } : {}),
-      ...(intent?.stop_contact ? { doNotContact: true, nextFollowUpAt: null } : {}),
+      ...(!asked && fresh.includes(msg) && intent?.follow_up_date && (engine === "ai" || intent.category === "not_now") ? { nextFollowUpAt: new Date(intent.follow_up_date) } : {}),
+      // Negative means stop: no reminder, no more messages.
+      ...(intent?.stop_contact || intent?.category === "negative" ? { doNotContact: true, nextFollowUpAt: null } : {}),
     })
     .where(eq(prospects.id, prospectId));
   const stored: Intent | { category: "unclassified"; confidence: number; sentiment: "neutral"; reason: string; evidence_quote: string; follow_up_date: null; stop_contact: false } =
     intent ?? { category: "unclassified", confidence: 0, sentiment: "neutral", reason: "No keyword matched.", evidence_quote: "", follow_up_date: null, stop_contact: false };
-  await save(b, prospectId, "intent", stored, "rules", msg.id);
+  await save(b, prospectId, "intent", stored, engine, msg.id);
   if (intent?.stop_contact) {
     await b.db
       .insert(activities)

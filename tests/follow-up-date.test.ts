@@ -27,8 +27,8 @@ describe("buying signals without the old keywords", () => {
     expect(cat("Sure. I'd be open to an intro call with you")).toBe("hot");
     expect(cat("Great send me your email and some time slots")).toBe("hot");
   });
-  it("reads a later date as not now, with the date", () => {
-    expect(cat("We should talk, but it will have to be January.")).toBe("not_now");
+  it("reads willing-to-talk with a later date as hot, with the date", () => {
+    expect(cat("We should talk, but it will have to be January.")).toBe("hot");
     expect(due("We should talk, but it will have to be January.")).toBe("2027-01-01");
   });
   it("reads people who left, or who pass, as cold", () => {

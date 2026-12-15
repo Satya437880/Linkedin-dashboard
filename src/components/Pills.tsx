@@ -5,7 +5,6 @@ const CAT: Record<string, { label: string; cls: string }> = {
   not_now: { label: "Not at this time", cls: "bg-slate-brand text-white" },
   negative: { label: "Negative", cls: "bg-ink text-white" },
   follow_up: { label: "Follow up", cls: "border border-wine bg-white text-wine" },
-  unclassified: { label: "New", cls: "bg-rose/25 text-[#4f5658]" },
 };
 const SENT: Record<string, { label: string; cls: string }> = {
   positive: { label: "Positive", cls: "bg-success-bg text-success" },
@@ -16,13 +15,15 @@ const FLOW: Record<string, { label: string; cls: string }> = {
   follow_up: { label: "Follow up", cls: "border border-wine bg-white text-wine" },
   replied: { label: "Replied", cls: "bg-success-bg text-success" },
   awaiting: { label: "Awaiting reply", cls: "bg-[#e8ebec] text-[#3f4547]" },
-  new: { label: "New", cls: "bg-rose/25 text-[#4f5658]" },
 };
+
+/** Anyone not yet sorted counts as Cold, so "New" is never shown. */
+export const catOf = (c: string) => (c === "unclassified" ? "cold" : c);
 
 const base = "inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium leading-none";
 
 export function StatusPill({ status }: { status: string }) {
-  const c = CAT[status] ?? CAT.unclassified;
+  const c = CAT[catOf(status)] ?? CAT.cold;
   return <span className={`${base} ${c.cls}`}>{c.label}</span>;
 }
 export function SentimentPill({ sentiment }: { sentiment: string | null }) {
@@ -30,7 +31,7 @@ export function SentimentPill({ sentiment }: { sentiment: string | null }) {
   return <span className={`${base} ${c.cls}`}>{c.label}</span>;
 }
 export function FlowPill({ flow }: { flow: string }) {
-  const c = FLOW[flow] ?? FLOW.new;
+  const c = FLOW[flow] ?? FLOW.awaiting;
   return <span className={`${base} ${c.cls}`}>{c.label}</span>;
 }
 
@@ -40,14 +41,13 @@ type P = { category: string; nextFollowUpAt: Date | null; lastInboundAt: Date | 
 export function statusOf(p: P, now = Date.now()) {
   const noReplySince = !p.lastInboundAt || (p.lastOutboundAt && p.lastOutboundAt > p.lastInboundAt);
   if (p.nextFollowUpAt && p.nextFollowUpAt.getTime() <= now && noReplySince) return "follow_up";
-  return p.category;
+  return catOf(p.category);
 }
 
 /** Where the conversation stands: Follow up, Replied, Awaiting reply, or New. */
-export function workflowStatus(p: P, now = Date.now()): "follow_up" | "replied" | "awaiting" | "new" {
+export function workflowStatus(p: P, now = Date.now()): "follow_up" | "replied" | "awaiting" {
   const noReplySince = !p.lastInboundAt || (p.lastOutboundAt && p.lastOutboundAt > p.lastInboundAt);
   if (p.nextFollowUpAt && p.nextFollowUpAt.getTime() <= now && noReplySince) return "follow_up";
   if (p.lastInboundAt && !(p.lastOutboundAt && p.lastOutboundAt > p.lastInboundAt)) return "replied";
-  if (p.lastOutboundAt) return "awaiting";
-  return "new";
+  return "awaiting";
 }

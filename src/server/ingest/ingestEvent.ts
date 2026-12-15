@@ -161,7 +161,7 @@ export async function ingestEvent(base: DbBundle, input: unknown): Promise<Inges
       .set({
         lastActivityAt: newer(prospect.lastActivityAt),
         ...(inbound
-          ? { lastInboundAt: newer(prospect.lastInboundAt), nextFollowUpAt: null }
+          ? { lastInboundAt: newer(prospect.lastInboundAt) }
           : accepted ? {} : { lastOutboundAt: newer(prospect.lastOutboundAt) }),
       })
       .where(eq(prospects.id, prospect.id));

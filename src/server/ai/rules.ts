@@ -13,12 +13,14 @@ export type Intent = z.infer<typeof intentSchema>;
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-type Rule = { category: Intent["category"]; patterns: RegExp[]; stop?: boolean };
+type Rule = { category: Intent["category"]; patterns: RegExp[]; stop?: boolean; dated?: boolean };
 
 // Order matters: first matching group wins.
 const RULES: Rule[] = [
   { category: "negative", stop: true, patterns: [/remove me/i, /\btake (?:me|us) off\b/i, /\bremove us\b/i, /stop messaging/i, /stop contacting/i, /unsubscribe/i, /do not contact/i, /don'?t contact/i] },
   { category: "negative", patterns: [/already have a supplier/i, /not interested/i, /no longer interested/i, /\b(?:don'?t|do not) (?:use|need|require|buy) (?:any )?(?:machined|machining|\w+ parts)/i, /\bno needs? for\b/i] },
+  // Willing to talk and names a month: a hot lead with a date, not "not now". "We should talk, but it will have to be January."
+  { category: "hot", dated: true, patterns: [new RegExp(String.raw`\b(?:we should|let'?s|happy to|glad to|open to|would like to|love to|can)\s+(?:talk|chat|connect|meet|speak|catch up|have a (?:call|chat|meeting))\b[^.!?]{0,80}\b(?:${MONTHS.join("|")})\b`, "i")] },
   { category: "not_now", patterns: [/\bno,? thank(?:s| you)\b/i, /\bnot at this time\b/i, /\b(?:we'?re|we are|i am|i'm) (?:ok|okay|fine|good|all set|set) for now\b/i, /next quarter/i, /in (\d+|three|two|six) months?/i, /\bin (?:a|one|two|three|\d+) (?:weeks?|months?)\b/i, new RegExp(String.raw`\b(?:in|by|after|until|around|early|mid|late|be)\s+(?:${MONTHS.join("|")})`, "i"), /future requirement/i, /later this year/i, /not right now/i, /next year/i, /\bpretty happy with\b/i, /\bany ?time soon\b/i, /\bpass for now\b/i, /\b(?:ok|okay|good|fine|all set) for now\b/i] },
   { category: "not_now", patterns: [/\bunfortunately,? (?:i |we )?(?:won'?t|will not|can'?t|cannot) be able\b/i, /\bfor now we have no plans?\b/i, /\bwe should (?:talk|chat|connect|meet)\b.{0,40}\b(?:but|though)\b/i] },
   { category: "hot", patterns: [/\bcalendly\b/i, /\btime ?slots?\b/i, /\bintro(?:ductory)? (?:call|chat|meeting)\b/i, /\b(?:open|happy|glad|available) (?:to|for) (?:an? |a quick )?(?:call|chat|meeting|discussion)\b/i, /\bwould you be open to (?:getting on )?a (?:call|chat|meeting)\b/i, /\bsend (?:me |us )?(?:your|the|a) (?:company )?(?:presentation|deck|profile)\b/i, /\bwe should (?:talk|chat|connect|meet)\b/i] },
@@ -91,7 +93,7 @@ export function classifyByRules(raw: string, now = new Date()): Intent | null {
         sentiment: rule.category === "hot" || rule.category === "warm" ? "positive" : rule.category === "negative" ? "negative" : "neutral",
         reason: REASONS[rule.category],
         evidence_quote: sentenceWith(text, m),
-        follow_up_date: rule.category === "not_now" ? notNowDate(text, now).toISOString() : null,
+        follow_up_date: rule.category === "not_now" || rule.dated ? notNowDate(text, now).toISOString() : null,
         stop_contact: !!rule.stop,
       };
     }

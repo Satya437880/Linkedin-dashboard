@@ -16,3 +16,15 @@ describe("wanting to know more is positive", () => {
     expect(classifyByRules("Happy to hear more")?.category).toBe("warm");
   });
 });
+
+describe("willing to talk at a named time is a hot lead", () => {
+  const now = new Date("2026-12-09T12:00:00Z");
+  it("reads \"We should talk, but it will have to be January\"", () => {
+    const r = classifyByRules("We should talk, but it will have to be January. You are welcome to follow up with me then if you like.", now);
+    expect(r?.category).toBe("hot");
+    expect(r?.follow_up_date?.slice(0, 7)).toBe("2027-01");
+  });
+  it("keeps a plain \"in January\" brush-off as Not at this time", () => {
+    expect(classifyByRules("Not right now, maybe in January", now)?.category).toBe("not_now");
+  });
+});

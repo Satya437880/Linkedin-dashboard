@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Shell } from "@/components/Shell";
-import { StatusPill, statusOf } from "@/components/Pills";
+import { StatusPill, catOf } from "@/components/Pills";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { isAcceptNote } from "@/lib/clean";
+import { daysUntil } from "@/lib/reminders";
 import { fmtDateTime, relTime, startOfDay } from "@/lib/format";
 import { requireSession } from "@/server/auth/auth";
 import { getDb } from "@/server/db/client";
@@ -79,7 +80,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const won = all.filter((p) => p.stage === "won").length;
   const everReplied = all.filter((p) => p.lastInboundAt).length;
   const rate = contacted ? Math.round((everReplied / contacted) * 100) : 0;
-  const due = all.filter((p) => statusOf(p) === "follow_up" && !p.doNotContact);
+  const due = everyone.filter((p) => p.nextFollowUpAt && daysUntil(p.nextFollowUpAt) <= 0 && !p.doNotContact);
 
   const cats = [
     { label: "Hot lead", key: "hot", color: "#6B2737" },
@@ -87,7 +88,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Cold", key: "cold", color: "#B9C0C2" },
     { label: "Not at this time", key: "not_now", color: "#687073" },
     { label: "Negative", key: "negative", color: "#111827" },
-  ].map((c) => ({ ...c, n: replied.filter((p) => p.category === c.key).length }));
+  ].map((c) => ({ ...c, n: replied.filter((p) => catOf(p.category) === c.key).length }));
   const catMax = Math.max(1, ...cats.map((c) => c.n));
 
   const funnel = [
@@ -101,7 +102,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const fMax = Math.max(1, ...funnel.map((f) => f.n));
 
   // Latest reply per person in the chosen range, grouped: Positive, Hot lead, Not at this time, Cold (then the rest).
-  const ORDER = ["warm", "hot", "not_now", "cold", "negative", "unclassified"] as const;
+  const ORDER = ["warm", "hot", "not_now", "cold", "negative"] as const;
   const PER_GROUP = 5;
   const ids = replied.map((p) => p.id);
   const latestByProspect = new Map<number, typeof messages.$inferSelect>();
@@ -112,7 +113,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
   const groups = ORDER.map((cat) => {
     const people = replied
-      .filter((p) => p.category === cat && latestByProspect.has(p.id))
+      .filter((p) => catOf(p.category) === cat && latestByProspect.has(p.id))
       .sort((x, y) => latestByProspect.get(y.id)!.sentAt.getTime() - latestByProspect.get(x.id)!.sentAt.getTime());
     return { cat, people };
   }).filter((g) => g.people.length > 0);
@@ -190,7 +191,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <div className="mb-2 flex items-center gap-3">
                     <StatusPill status={g.cat} />
                     <span className="type-caption text-slate-brand">{g.people.length}</span>
-                    {g.people.length > PER_GROUP && g.cat !== "unclassified" && (
+                    {g.people.length > PER_GROUP && (
                       <Link href={`/prospects?status=${g.cat}`} className="type-caption ml-auto font-medium text-wine underline-offset-2 hover:underline">See all {g.people.length}</Link>
                     )}
                   </div>

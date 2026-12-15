@@ -6,6 +6,7 @@ import { ingestEvent } from "@/server/ingest/ingestEvent";
 import { drainJobs } from "@/server/jobs/worker";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const CORS = {

@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconDashboard, IconNote, IconPaste, IconSettings, IconTable, IconUpload, IconUsers } from "./Icons";
+import { IconBell, IconDashboard, IconNote, IconPaste, IconSettings, IconTable, IconUpload, IconUsers } from "./Icons";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", Icon: IconDashboard },
+  { href: "/reminders", label: "Reminders", Icon: IconBell },
   { href: "/prospects", label: "Prospects", Icon: IconUsers },
   { href: "/import-sheet", label: "Sync", Icon: IconTable },
   { href: "/paste-audit", label: "Insights", Icon: IconNote },
