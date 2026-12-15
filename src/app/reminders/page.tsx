@@ -66,7 +66,7 @@ export default async function RemindersPage() {
 
   return (
     <Shell>
-      <PageHeader title="Reminders" description="Everyone you plan to follow up with, and what happens next. Clear a date or mark them Negative or do-not-contact and they leave this list." />
+      <PageHeader title="Reminders" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         {groups.map((g) => (
