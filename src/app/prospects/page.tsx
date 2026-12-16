@@ -21,10 +21,11 @@ const FILTERS = [
   { key: "not_now", label: "Not at this time" },
   { key: "cold", label: "Cold" },
   { key: "negative", label: "Negative" },
+  { key: "archived", label: "Archived" },
 ] as const;
 
 type Row = { p: typeof prospects.$inferSelect; company: string | null };
-const matches = (key: string, r: Row) => key === "all" || statusOf(r.p) === key;
+const matches = (key: string, r: Row) => key === "all" || key === "archived" || statusOf(r.p) === key;
 
 export default async function ProspectsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; status?: string }> }) {
   await requireSession();
@@ -37,10 +38,11 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
     .select({ p: prospects, company: companies.name })
     .from(prospects)
     .leftJoin(companies, eq(prospects.companyId, companies.id))
-    .where(and(isNull(prospects.archivedAt), isNotNull(prospects.lastInboundAt), q ? or(ilike(prospects.fullName, term), ilike(prospects.designation, term), ilike(companies.name, term), ilike(prospects.industry, term)) : undefined))
+    .where(and(active === "archived" ? isNotNull(prospects.archivedAt) : isNull(prospects.archivedAt), isNotNull(prospects.lastInboundAt), q ? or(ilike(prospects.fullName, term), ilike(prospects.designation, term), ilike(companies.name, term), ilike(prospects.industry, term)) : undefined))
     .orderBy(desc(sql`coalesce(${prospects.lastInboundAt}, ${prospects.lastActivityAt}, ${prospects.createdAt})`));
 
-  const counts = Object.fromEntries(FILTERS.map((f) => [f.key, all.filter((r) => matches(f.key, r)).length]));
+  const archivedCount = (await db.select({ n: sql<number>`count(*)::int` }).from(prospects).where(and(isNotNull(prospects.archivedAt), isNotNull(prospects.lastInboundAt))))[0]?.n ?? 0;
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.key, f.key === "archived" ? archivedCount : active === "archived" ? null : all.filter((r) => matches(f.key, r)).length]));
   const filtered = all.filter((r) => matches(active, r));
   const start = (p - 1) * PAGE;
   const rows = filtered.slice(start, start + PAGE);
@@ -88,7 +90,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
         <nav aria-label="Filter by category" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           {FILTERS.map((f) => (
             <Link key={f.key} href={href(f.key)} aria-current={active === f.key ? "page" : undefined} className="chip">
-              {f.label} <span className="chip-count">{counts[f.key]}</span>
+              {f.label} {counts[f.key] != null && <span className="chip-count">{counts[f.key]}</span>}
             </Link>
           ))}
         </nav>

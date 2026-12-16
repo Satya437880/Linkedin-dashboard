@@ -4,6 +4,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { AuditDetails } from "@/components/AuditDetails";
 import { ReminderForm } from "@/components/ReminderForm";
+import { RemoveProfile } from "@/components/RemoveProfile";
 import { getAudit } from "@/server/audit/apply";
 import { DraftCard } from "@/components/DraftCard";
 import { IconExternal, IconLock } from "@/components/Icons";
@@ -104,8 +105,10 @@ export default async function ProspectPage({ params, searchParams }: { params: P
             <FlowPill flow={workflowStatus(p)} />
             <span className="type-caption font-semibold text-slate-brand">Lead score {p.leadScore}</span>
           </div>
-          {!p.doNotContact && <ReminderForm csrf={csrf} prospectId={p.id} at={p.nextFollowUpAt} />}
+          {p.archivedAt && <p role="status" className="alert alert-error mt-3">Archived. This person is hidden from every list and reminder.</p>}
+          {!p.doNotContact && !p.archivedAt && <ReminderForm csrf={csrf} prospectId={p.id} at={p.nextFollowUpAt} />}
           {p.doNotContact && <p role="alert" className="alert alert-error mt-3">Do not contact. Replies and follow-ups are disabled for this person.</p>}
+          <RemoveProfile csrf={csrf} prospectId={p.id} name={p.fullName} archived={!!p.archivedAt} />
         </div>
         {p.linkedinUrl && (
           <a href={p.linkedinUrl} target="_blank" rel="noreferrer" className="btn btn-secondary shrink-0">
