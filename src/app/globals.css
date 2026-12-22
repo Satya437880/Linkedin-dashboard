@@ -201,3 +201,5 @@ html[data-sidebar="collapsed"] aside .side-head { justify-content: center; paddi
 html[data-sidebar="collapsed"] aside .side-toggle { transform: rotate(180deg); }
 html[data-sidebar="collapsed"] aside [class*="border-t"] { justify-content: center; }
 [data-theme="dark"] .side-toggle { color: #d6d9df; }
+html[data-sidebar="collapsed"] aside .side-user { flex-direction: column; border: 0; padding: 0.25rem 0; }
+[data-theme="dark"] aside .side-user { border-color: var(--border); }

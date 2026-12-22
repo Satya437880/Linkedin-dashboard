@@ -171,19 +171,19 @@ async function EmailTab({ session, status, detail }: { session: { admin: boolean
             {cfg.source === "page" && <form action={disconnectMail}><input type="hidden" name="csrf" value={session.csrf} /><button type="submit" className="btn btn-tertiary btn-sm text-danger">Disconnect</button></form>}
           </div>
         )}
-        {session.admin ? (
-          <form action={connectMail} className={`flex flex-col gap-4 ${cfg ? "border-t border-line pt-5" : ""}`}>
+        {cfg ? null : session.admin ? (
+          <form action={connectMail} className="flex flex-col gap-4">
             <input type="hidden" name="csrf" value={session.csrf} />
-            <h3 className="type-body-lg font-semibold">{cfg ? "Change mailbox" : "Log in to Zoho mail"}</h3>
+            <h3 className="type-body-lg font-semibold">Log in to Zoho mail</h3>
             <div className="field"><label htmlFor="user" className="type-body font-semibold">Zoho email address</label><input id="user" name="user" type="email" required autoComplete="off" placeholder="you@yourdomain.com" className="input" /></div>
             <div className="field"><label htmlFor="pass" className="type-body font-semibold">App password</label><PasswordInput id="pass" autoComplete="new-password" />
               <p className="type-caption mt-1 text-slate-brand">Not your normal password. In Zoho: Accounts, then Security, then App Passwords, then Generate. Two-factor sign-in must be on, and IMAP/SMTP access must be enabled in Zoho Mail settings.</p></div>
             <div className="field"><label htmlFor="region" className="type-body font-semibold">Zoho region</label>
-              <select id="region" name="region" defaultValue={cfg?.region ?? "com"} className="input">{ZOHO_REGIONS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select>
+              <select id="region" name="region" defaultValue="com" className="input">{ZOHO_REGIONS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select>
               <p className="type-caption mt-1 text-slate-brand">Start with the ending of the address you open Zoho Mail with. If the login is refused, the app also tries the other regions and server types by itself.</p></div>
-            <div className="field"><label htmlFor="appUrl" className="type-body font-semibold">Invite link address <span className="font-normal text-slate-brand">(optional)</span></label><input id="appUrl" name="appUrl" type="url" defaultValue={cfg?.appUrl ?? ""} placeholder="https://your-dashboard.vercel.app" className="input" />
+            <div className="field"><label htmlFor="appUrl" className="type-body font-semibold">Invite link address <span className="font-normal text-slate-brand">(optional)</span></label><input id="appUrl" name="appUrl" type="url" placeholder="https://your-dashboard.vercel.app" className="input" />
               <p className="type-caption mt-1 text-slate-brand">What people open from the invite. Leave empty to use this computer, which only works for you.</p></div>
-            <SubmitButton pendingLabel="Checking the login..." className="btn btn-primary w-fit">{cfg ? "Save and check login" : "Connect Zoho mail"}</SubmitButton>
+            <SubmitButton pendingLabel="Checking the login..." className="btn btn-primary w-fit">Connect Zoho mail</SubmitButton>
           </form>
         ) : <p className="type-body text-slate-brand">Only admins can connect the mailbox.</p>}
       </div>
