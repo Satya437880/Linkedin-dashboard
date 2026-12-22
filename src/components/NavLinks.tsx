@@ -14,16 +14,16 @@ const NAV = [
   { href: "/settings", label: "Settings", Icon: IconSettings },
 ];
 
-export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+export function NavLinks({ onNavigate, hideSettings }: { onNavigate?: () => void; hideSettings?: boolean }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex flex-col gap-1">
-      {NAV.map(({ href, label, Icon }) => {
+    <nav aria-label="Main" className="flex flex-col gap-0.5">
+      {NAV.filter((n) => !(hideSettings && n.href === "/settings")).map(({ href, label, Icon }) => {
         const on = path === href || path.startsWith(`${href}/`);
         return (
-          <Link key={href} href={href} aria-current={on ? "page" : undefined} onClick={onNavigate} className="nav-link">
+          <Link key={href} href={href} aria-current={on ? "page" : undefined} onClick={onNavigate} title={label} className="nav-link">
             <Icon />
-            {label}
+            <span className="side-label">{label}</span>
           </Link>
         );
       })}

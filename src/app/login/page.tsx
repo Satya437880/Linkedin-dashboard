@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   empty: "Enter your email and password.",
   wrong: "That email or password is not correct.",
   locked: "Too many wrong attempts. Wait 15 minutes and try again.",
+  invite: "That invite has expired or was already used. Ask an admin for a new one.",
   pending: "Your account is waiting for an admin to approve it.",
 };
 

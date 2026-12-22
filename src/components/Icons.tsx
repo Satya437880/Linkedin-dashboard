@@ -20,3 +20,13 @@ export const IconCheck = ({ className }: P) => (<svg {...base} className={classN
 export const IconSignOut = ({ className }: P) => (<svg {...base} className={className}><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9" /></svg>);
 export const IconTable = ({ className }: P) => (<svg {...base} className={className}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16" /></svg>);
 export const IconNote = ({ className }: P) => (<svg {...base} className={className}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>);
+export const IconUser = ({ className }: P) => (<svg {...base} className={className}><circle cx="12" cy="8" r="3.5" /><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" /></svg>);
+export const IconUserPlus = ({ className }: P) => (<svg {...base} className={className}><circle cx="10" cy="8" r="3.5" /><path d="M3 20v-1a5 5 0 0 1 5-5h4M18 8v6M15 11h6" /></svg>);
+export const IconPlus = ({ className }: P) => (<svg {...base} className={className}><path d="M12 5v14M5 12h14" /></svg>);
+export const IconTrash = ({ className }: P) => (<svg {...base} className={className}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" /></svg>);
+export const IconChevronDown = ({ className }: P) => (<svg {...base} className={className}><path d="m6 9 6 6 6-6" /></svg>);
+export const IconMail = ({ className }: P) => (<svg {...base} className={className}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>);
+export const IconSun = ({ className }: P) => (<svg {...base} className={className}><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></svg>);
+export const IconMoon = ({ className }: P) => (<svg {...base} className={className}><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" /></svg>);
+export const IconDownload = ({ className }: P) => (<svg {...base} className={className}><path d="M12 4v12M7 11l5 5 5-5M4 20h16" /></svg>);
+export const IconChevronsLeft = ({ className }: P) => (<svg {...base} className={className}><path d="m11 17-5-5 5-5M18 17l-5-5 5-5" /></svg>);

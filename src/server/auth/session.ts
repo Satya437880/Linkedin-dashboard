@@ -12,7 +12,7 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 /** SESSION_SECRET when set; otherwise a separate key derived from CRON_SECRET, so hosting needs no new setting. */
-function secret(): string {
+export function secret(): string {
   const own = process.env.SESSION_SECRET ?? "";
   if (own.length >= 16) return own;
   const base = process.env.CRON_SECRET ?? "";

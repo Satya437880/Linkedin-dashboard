@@ -2,6 +2,7 @@ import Link from "next/link";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { relTime } from "@/lib/format";
 import { getDb } from "@/server/db/client";
+import { getNotifyPrefs } from "@/server/notifications";
 import { alerts, prospects } from "@/server/db/schema";
 import { clearAlerts } from "./alert-actions";
 import { IconBell } from "./Icons";
@@ -9,6 +10,7 @@ import { IconBell } from "./Icons";
 const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-wine-deep md:px-6 lg:px-8";
 
 export async function AlertBar({ csrf }: { csrf: string }) {
+  if (!(await getNotifyPrefs(getDb())).newReplies) return null;
   const replies = await getDb()
       .select({ a: alerts, name: prospects.fullName })
       .from(alerts)

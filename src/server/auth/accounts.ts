@@ -81,3 +81,14 @@ export async function upsertAdmin(db: Db, email: string, password: string): Prom
   const value: Account = { ...passwordFields(password), status: "active", admin: true, createdAt: new Date().toISOString() };
   await db.insert(settings).values({ key: PREFIX + email, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
 }
+
+/** An admin adds a person directly: active at once, no approval step. */
+export async function addMember(db: Db, email: string, password: string, admin: boolean): Promise<"ok" | "exists"> {
+  const value: Account = { ...passwordFields(password), status: "active", admin, createdAt: new Date().toISOString() };
+  const added = await db.insert(settings).values({ key: PREFIX + email, value }).onConflictDoNothing().returning({ key: settings.key });
+  return added.length ? "ok" : "exists";
+}
+
+export async function setRole(db: Db, email: string, admin: boolean): Promise<void> {
+  await update(db, email, { admin });
+}
